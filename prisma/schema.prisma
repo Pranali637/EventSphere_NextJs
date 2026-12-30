@@ -1,0 +1,287 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum UserRole {
+  USER
+  ORGANIZER
+  ADMIN
+}
+
+enum OrganizerRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum EventStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  PUBLISHED
+  CANCELLED
+}
+
+enum RegistrationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+// ==========================================
+// USER MODEL
+// ==========================================
+
+model User {
+  id       String   @id @default(cuid())
+  name     String
+  email    String   @unique
+  password String
+  role     UserRole @default(USER)
+
+  organizerRequest OrganizerRequest?
+  organizedEvents  Event[]
+  registrations    Registration[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==========================================
+// ORGANIZER REQUEST MODEL
+// ==========================================
+
+model OrganizerRequest {
+  id      String                 @id @default(cuid())
+  status  OrganizerRequestStatus @default(PENDING)
+  message String?
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==========================================
+// EVENT MODEL
+// ==========================================
+
+model Event {
+  id          String  @id @default(cuid())
+  title       String
+  description String  @db.Text
+  category    String
+  location    String
+  imageUrl    String?
+
+  startDate DateTime
+  endDate   DateTime
+  capacity  Int
+
+  ticketPrice Decimal @default(0) @db.Decimal(10, 2)
+
+  status        EventStatus @default(PENDING_REVIEW)
+  reviewMessage String?
+  reviewedAt    DateTime?
+  publishedAt   DateTime?
+
+  organizerId String
+  organizer   User   @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+
+  registrations    Registration[]
+  coordinators     EventCoordinator[]
+  registrationConfig EventRegistrationConfig?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizerId])
+  @@index([status])
+  @@index([startDate, endDate])
+}
+
+// ==========================================
+// EVENT REGISTRATION CONFIGURATION
+// Organizer decides registration requirements
+// ==========================================
+
+model EventRegistrationConfig {
+  id      String @id @default(cuid())
+  eventId String @unique
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  // Team registration
+  requiresTeamSize Boolean @default(false)
+  minTeamSize      Int     @default(1)
+  maxTeamSize      Int     @default(1)
+
+  // Team name requirement
+  requireTeamName Boolean @default(false)
+
+  // Email requirements
+  collectEmail Boolean @default(true)
+  requireEmail Boolean @default(true)
+
+  // Phone requirements
+  collectPhone Boolean @default(true)
+  requirePhone Boolean @default(true)
+
+  // College requirements
+  collectCollege Boolean @default(false)
+  requireCollege Boolean @default(false)
+
+  // Documents are compulsory for every participant
+  requireDocument Boolean @default(true)
+documentLabel   String? @default("Aadhaar Card or College ID")
+
+  // Accepted document formats
+ allowedDocumentTypes String[] @default(["application/pdf", "image/jpeg", "image/png"])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+// ==========================================
+// REGISTRATION MODEL
+// ==========================================
+
+model Registration {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  // Team registration
+  teamName String?
+  members  RegistrationMember[]
+
+  status   RegistrationStatus @default(PENDING)
+  payments Payment[]
+
+  registeredAt DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, eventId])
+  @@index([eventId])
+  @@index([userId])
+  @@index([status])
+}
+
+// ==========================================
+// REGISTRATION MEMBER MODEL
+// Stores individual team member information
+// ==========================================
+
+model RegistrationMember {
+  id String @id @default(cuid())
+
+  registrationId String
+  registration   Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  name        String
+  email       String?
+  phone       String?
+  collegeName String?
+
+  isLeader Boolean @default(false)
+
+  documents MemberDocument[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([registrationId])
+}
+
+// ==========================================
+// MEMBER DOCUMENT MODEL
+// Stores uploaded document references
+// ==========================================
+
+model MemberDocument {
+  id String @id @default(cuid())
+
+  memberId String
+  member   RegistrationMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  documentType String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+
+  // Private storage reference
+  storageKey      String
+  storageProvider String @default("CLOUDINARY")
+
+  createdAt DateTime @default(now())
+
+  @@index([memberId])
+}
+
+// ==========================================
+// PAYMENT MODEL
+// ==========================================
+
+model Payment {
+  id String @id @default(cuid())
+
+  registrationId String
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  amount   Decimal       @db.Decimal(10, 2)
+  currency String        @default("INR")
+  status   PaymentStatus @default(PENDING)
+
+  provider          String?
+  providerOrderId   String? @unique
+  providerPaymentId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([registrationId])
+  @@index([status])
+}
+
+// ==========================================
+// EVENT COORDINATOR MODEL
+// ==========================================
+
+model EventCoordinator {
+  id String @id @default(cuid())
+
+  name        String
+  email       String
+  phone       String
+  designation String?
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([eventId])
+}

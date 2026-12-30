@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ES2017", // JavaScript version to target
+    "lib": ["dom", "dom.iterable", "esnext"], // Available browser and JavaScript APIs
+    "allowJs": true, // Allow JavaScript files in the project
+    "skipLibCheck": true, // Skip type-checking declaration files
+    "strict": true, // Enable strict type checking
+    "noEmit": true, // Do not generate JavaScript output
+    "esModuleInterop": true, // Improve CommonJS and ES module compatibility
+    "module": "esnext", // Use modern JavaScript module syntax
+    "moduleResolution": "bundler", // Resolve imports using bundler-compatible rules
+    //Your project uses:
+// "moduleResolution": "bundler"
+// This tells TypeScript to resolve imports using rules compatible with modern bundlers.
+// Remember Turbopack?
+    "resolveJsonModule": true, // Allow importing JSON files
+    "isolatedModules": true, // Ensure files can be processed independently
+    "jsx": "react-jsx", // Use modern React JSX transformation
+    "incremental": true, // Reuse previous type-checking information
+    "plugins": [ //A plugin is an add-on (extension) that adds extra functionality to an existing software or tool
+      {
+        "name": "next" //"name":"next" tells TypeScript which plugin to load.
+        //"name":"next" tells TypeScript,"Use the Next.js plugin to provide Next.js-specific TypeScript and editor support."
+      }
+    ],
+    "paths": {
+      "@/*": ["./src/*"] // Create @ alias for the src folder
+    }
+  },
+  "include": [
+    "next-env.d.ts", // Include Next.js type declarations
+    "**/*.ts", // Include all TypeScript files
+    "**/*.tsx", // Include all TypeScript JSX files
+    ".next/types/**/*.ts", // Include generated Next.js types
+    ".next/dev/types/**/*.ts", // Include generated development types
+    "**/*.mts" // Include all .mts files
+  ],
+  "exclude": ["node_modules"] // Exclude dependencies from initial file discovery
+  //Initial file discovery = Finding which files belong to your project before TypeScript starts checking them.but it does not mean node_modules does not used , it used when needed
+}
