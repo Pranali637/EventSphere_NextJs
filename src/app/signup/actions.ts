@@ -15,8 +15,7 @@ export async function signUp(
   _prevState: SignupState,
   formData: FormData
 ): Promise<SignupState> {
-
-  // Step 1: Get values from the form
+  // Step 1: Get form values
   const values = {
     name: formData.get("name"),
     email: formData.get("email"),
@@ -39,34 +38,34 @@ export async function signUp(
 
   const normalizedEmail = email.toLowerCase().trim();
 
-  // Step 3: Check if email already exists
-  const existingUser = await prisma.user.findUnique({
-    where: {
-      email: normalizedEmail,
-    },
-  });
-
-  if (existingUser) {
-    return {
-      error: "An account with this email already exists",
-    };
-  }
-
-  // Step 4: Determine user role
-  const adminEmail = process.env.ADMIN_EMAIL
-    ?.toLowerCase()
-    .trim();
-
-  const role =
-    adminEmail && normalizedEmail === adminEmail
-      ? "ADMIN"
-      : "USER";
-
-  // Step 5: Hash password
-  const hashedPassword = await bcrypt.hash(password, 12);
-
-  // Step 6: Create user in PostgreSQL
   try {
+    // Step 3: Check existing user
+    const existingUser = await prisma.user.findUnique({
+      where: {
+        email: normalizedEmail,
+      },
+    });
+
+    if (existingUser) {
+      return {
+        error: "An account with this email already exists",
+      };
+    }
+
+    // Step 4: Determine role
+    const adminEmail = process.env.ADMIN_EMAIL
+      ?.toLowerCase()
+      .trim();
+
+    const role =
+      adminEmail && normalizedEmail === adminEmail
+        ? "ADMIN"
+        : "USER";
+
+    // Step 5: Hash password
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    // Step 6: Create user
     await prisma.user.create({
       data: {
         name,
@@ -75,6 +74,7 @@ export async function signUp(
         role,
       },
     });
+
   } catch (error) {
     console.error("Signup error:", error);
 
@@ -83,6 +83,6 @@ export async function signUp(
     };
   }
 
-  // Step 7: Redirect to login page
+  // Step 7: Redirect after successful signup
   redirect("/login?registered=true");
 }
